@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Del tiempo continuo al intervalo Δt</title>
+<meta name="claude:search" content="Página interactiva para clase que muestra cómo los parámetros de un modelo dinámico en tiempo discreto cambian con el intervalo entre medidas. Un control deslizante del intervalo actualiza a la vez un diagrama de rutas con dos procesos, las matrices DRIFT y DIFFUSION en tiempo discreto y las curvas de autoefectos y efectos cruzados. Los parámetros en tiempo continuo se pueden editar. Es un explorador tipo función de impulso-respuesta para modelos de ecuaciones diferenciales estocásticas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clase de métodos, clara y tranquila, como las diapositivas del curso
+   IDEA: el diagrama de rutas de la diapositiva, pero vivo: el intervalo es una palanca
+   PICTURE: diagrama grande con flechas que engordan o adelgazan, y las curvas con un cursor
+   COLOUR and TYPE: blanco; ámbar (autoefectos), morado (cruzados), azul verdoso (error dinámico); Source Serif + Source Sans
+   LAYOUT: título y control arriba; diagrama + matrices; curvas; parámetros en tiempo continuo */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14161a);--ink:light-dark(#222222,#ececec);--mut:light-dark(#6b6b6b,#a3a3a3);
+--line:light-dark(#e3e3e3,#33363c);--card:light-dark(#f5f5f5,#1d2025);--gold:light-dark(#d9940a,#f0b32e);--goldt:light-dark(#a87400,#f0b32e);
+--pur:light-dark(#7a5195,#b48fd0);--teal:light-dark(#2a7f8e,#58b8c8);--warn:light-dark(#c4471b,#ff8a5c);--node:light-dark(#ffffff,#1d2025)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3","Segoe UI",Calibri,Arial,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:500;margin:0}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 32px;border-bottom:3px double var(--gold);padding-bottom:14px}
+.top h1{font-size:clamp(26px,3.4vw,40px);line-height:1.1;flex:1 1 420px;text-wrap:balance}
+.top p{margin:6px 0 0;color:var(--mut);font-size:16px;max-width:62ch}
+.ctl{flex:1 1 380px;display:grid;gap:8px}
+.dtv{font-size:clamp(30px,4vw,44px);font-weight:700;color:var(--goldt);line-height:1;white-space:nowrap}
+.dtv small{font-size:16px;font-weight:600;color:var(--mut);margin-left:8px}
+input[type=range]{width:100%;height:44px;accent-color:var(--gold);cursor:pointer}
+.pre{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px/1 inherit;font-family:inherit;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--gold)}button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.on{background:var(--gold);border-color:var(--gold);color:#fff}
+</style>
+<header class="band"><div class="wrap top">
+  <div style="flex:1 1 420px"><h1>Mismo proceso, otro intervalo: otros parámetros</h1>
+  <p>Los parámetros en tiempo continuo están fijos. Mueve el intervalo entre medidas y mira cómo cambian los que veríamos en un modelo en tiempo discreto.</p></div>
+  <div class="ctl">
+    <div class="dtv" id="dtv">Δt = 1 día</div>
+    <input id="dt" type="range" min="0.05" max="8" step="0.05" value="1" aria-label="Intervalo entre medidas en días">
+    <div class="pre" id="pre"></div>
+  </div>
+</div></header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+#dia{aspect-ratio:16/10.5;min-height:300px}
+.mats{display:grid;gap:18px}
+.mat{background:var(--card);border-radius:14px;padding:14px 16px}
+.mat h2{font-size:19px}.mat h2 span{font:14px "Source Sans 3",sans-serif;color:var(--mut);margin-left:6px}
+.grid{display:grid;grid-template-columns:5.2em repeat(2,minmax(0,1fr));gap:4px 8px;margin-top:10px;align-items:center;font-variant-numeric:tabular-nums}
+.grid .h{font-size:13px;color:var(--mut);text-align:center}.grid .r{font-size:13px;color:var(--mut);text-align:right}
+.grid .v{font-size:24px;font-weight:700;text-align:center;padding:6px 0;border-radius:8px;background:var(--bg)}
+.note{font-size:14px;color:var(--mut);margin:8px 0 0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fact{background:var(--card);border-radius:12px;padding:10px 14px}.fact b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.fact span{font-size:13px;color:var(--mut)}
+</style>
+<main class="band" style="padding-top:8px"><div class="wrap main">
+  <div class="fig" id="dia"><svg id="sd" role="img" aria-label="Diagrama de rutas con dos procesos"></svg></div>
+  <div class="mats">
+    <div class="mat"><h2>DRIFT <span>en tiempo discreto: Φ(Δt) = e<sup>AΔt</sup></span></h2><div class="grid" id="gP"></div></div>
+    <div class="mat"><h2>DIFFUSION <span>en tiempo discreto: Q*(Δt)</span></h2><div class="grid" id="gQ"></div>
+      <p class="note">Fila: variable que recibe el efecto. Columna: la que lo ejerce.</p></div>
+    <div class="facts" id="facts"></div>
+  </div>
+</div></main>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+#cur{height:360px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin:6px 0 0}
+.leg svg{vertical-align:middle;margin-right:4px}
+.ct h2,.curv h2{font-size:22px;margin-bottom:6px}
+.pars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin-top:8px}
+.pars label{display:grid;gap:2px;font-size:14px;color:var(--mut)}
+.pars input{font:16px inherit;font-family:inherit;min-height:42px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.warn{color:var(--warn);font-weight:600;min-height:1.5em;margin:8px 0 0;font-size:15px}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap two">
+  <div class="curv"><h2>Cada celda del DRIFT es una curva</h2>
+    <div class="fig" id="cur"><svg id="sc" role="img" aria-label="Autoefectos y efectos cruzados en función del intervalo"></svg></div>
+    <div class="leg"><span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="var(--gold)" stroke-width="3"/></svg> η₁ → η₁</span><span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="var(--gold)" stroke-width="3" stroke-dasharray="10 6"/></svg> η₂ → η₂</span><span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="var(--pur)" stroke-width="3"/></svg> η₁ → η₂</span><span><svg width="26" height="8"><line x1="1" y1="4" x2="26" y2="4" stroke="var(--pur)" stroke-width="3" stroke-dasharray="2 4" stroke-linecap="round"/></svg> η₂ → η₁</span><span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="var(--teal)" stroke-width="2.5" stroke-dasharray="6 5"/></svg> varianza del error dinámico de η₁ (q*₁₁)</span></div>
+  </div>
+  <div class="ct"><h2>Parámetros en tiempo continuo</h2>
+    <p class="note" style="margin-top:0">Valores del ejemplo de parejas del curso (unidad de tiempo: días). Puedes cambiarlos.</p>
+    <div class="pars">
+      <label>a₁₁ (autoefecto η₁)<input id="a11" type="number" step="0.05"></label>
+      <label>a₁₂ (efecto de η₂ sobre η₁)<input id="a12" type="number" step="0.05"></label>
+      <label>a₂₁ (efecto de η₁ sobre η₂)<input id="a21" type="number" step="0.05"></label>
+      <label>a₂₂ (autoefecto η₂)<input id="a22" type="number" step="0.05"></label>
+      <label>DT del error dinámico η₁ (g₁)<input id="g1" type="number" step="0.1" min="0"></label>
+      <label>DT del error dinámico η₂ (g₂)<input id="g2" type="number" step="0.1" min="0"></label>
+      <label>Correlación del error dinámico<input id="rg" type="number" step="0.1" min="-0.95" max="0.95"></label>
+      <label style="align-self:end"><button id="reset" type="button">Volver a los valores del curso</button></label>
+    </div>
+    <p class="warn" id="warn"></p>
+  </div>
+</div></section>
+
+<script>
+{
+const DEF={a11:-0.7,a12:0.10,a21:0.30,a22:-0.5,g1:1.0,g2:0.8,rg:0.3};
+const $=id=>document.getElementById(id);
+const nf=(v,n=2)=>(Math.abs(v)<5e-13?0:v).toFixed(n).replace('.',',').replace('-','−');
+const trim=s=>s.includes(',')?s.replace(/0+$/,'').replace(/,$/,''):s;
+let P=Object.assign({},DEF);
+try{const s=JSON.parse(localStorage.getItem('ctdt-pars')||'null');if(s&&typeof s.a11==='number')P=Object.assign(P,s)}catch(e){}
+const keys=Object.keys(DEF);
+keys.forEach(k=>{$(k).value=P[k];$(k).addEventListener('input',()=>{const v=parseFloat($(k).value);if(Number.isFinite(v)){P[k]=v;save();all()}})});
+function save(){try{localStorage.setItem('ctdt-pars',JSON.stringify(P))}catch(e){}}
+$('reset').addEventListener('click',()=>{P=Object.assign({},DEF);keys.forEach(k=>$(k).value=P[k]);save();all()});
+const PRE=[[0.5,'12 horas'],[1,'1 día'],[2,'2 días'],[7,'1 semana']];
+$('pre').innerHTML=PRE.map(([v,l])=>`<button type="button" data-v="${v}">${l}</button>`).join('');
+$('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('dt').value=b.dataset.v;all()}});
+$('dt').addEventListener('input',all);
+
+// ---- 2x2 algebra ----
+const A=()=>[[P.a11,P.a12],[P.a21,P.a22]];
+function expm(M,t){const a=M[0][0],b=M[0][1],c=M[1][0],d=M[1][1],s=(a+d)/2,disc=((a-d)/2)**2+b*c,e=Math.exp(s*t);
+ let f0,f1;if(disc>1e-12){const q=Math.sqrt(disc);f0=Math.cosh(q*t);f1=Math.sinh(q*t)/q}else if(disc<-1e-12){const w=Math.sqrt(-disc);f0=Math.cos(w*t);f1=Math.sin(w*t)/w}else{f0=1;f1=t}
+ return[[e*(f0+f1*(a-s)),e*f1*b],[e*f1*c,e*(f0+f1*(d-s))]]}
+function GG(){const r=Math.max(-0.99,Math.min(0.99,P.rg));return[[P.g1**2,r*P.g1*P.g2],[r*P.g1*P.g2,P.g2**2]]}
+function lyap(M,C){const[a,b]=M[0],[c,d]=M[1];const K=[[2*a,2*b,0],[c,a+d,b],[0,2*c,2*d]],r=[-C[0][0],-C[0][1],-C[1][1]];
+ const det3=m=>m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1])-m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0])+m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0]);
+ const D=det3(K);const sol=[0,1,2].map(j=>det3(K.map((row,i)=>row.map((v,k)=>k===j?r[i]:v)))/D);return[[sol[0],sol[1]],[sol[1],sol[2]]]}
+const mul=(X,Y)=>[[X[0][0]*Y[0][0]+X[0][1]*Y[1][0],X[0][0]*Y[0][1]+X[0][1]*Y[1][1]],[X[1][0]*Y[0][0]+X[1][1]*Y[1][0],X[1][0]*Y[0][1]+X[1][1]*Y[1][1]]];
+const tr=X=>[[X[0][0],X[1][0]],[X[0][1],X[1][1]]];
+function stable(M){const a=M[0][0],b=M[0][1],c=M[1][0],d=M[1][1],s=(a+d)/2,disc=((a-d)/2)**2+b*c;return disc>=0?s+Math.sqrt(disc)<0:s<0}
+function dtp(t){const M=A(),Ph=expm(M,t),Qi=lyap(M,GG()),PQ=mul(mul(Ph,Qi),tr(Ph));return{Ph,Q:[[Qi[0][0]-PQ[0][0],Qi[0][1]-PQ[0][1]],[Qi[1][0]-PQ[1][0],Qi[1][1]-PQ[1][1]]],Qi}}
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+// ---- diagram ----
+function drawDia(t,R){const s=$('sd'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const gold=css('--gold'),pur=css('--pur'),teal=css('--teal'),ink=css('--ink'),mut=css('--mut'),node=css('--node'),goldt=css('--goldt');
+ const narrow=W<520,lx=narrow?W*0.06:W*0.16,cx=[lx+W*0.08,lx+(W-lx)*0.46,W-W*0.11],ry=[H*0.36,H*0.70],r=Math.min(W,H)*0.058,dy=[H*0.10,H*0.95-r*0.6],rd=r*0.62;
+ const wd=v=>Math.max(0.8,1.2+14*Math.abs(v)),{Ph,Q}=R;
+ const ar=(x1,y1,x2,y2,c,w,id)=>{const dx=x2-x1,dy2=y2-y1,L=Math.hypot(dx,dy2),ux=dx/L,uy=dy2/L,hl=Math.max(9,w*2.2),hw=Math.max(6,w*1.6),ex=x2-ux*hl,ey=y2-uy*hl;
+  return`<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${c}" stroke-width="${w}"/><path d="M${x2},${y2} L${ex-uy*hw},${ey+ux*hw} L${ex+uy*hw},${ey-ux*hw}Z" fill="${c}"/>`};
+ const lab=(x,y,txt,c,a='middle',sz=15)=>`<text x="${x}" y="${y}" fill="${c}" font-size="${sz}" font-weight="700" text-anchor="${a}" paint-order="stroke" stroke="${css('--bg')}" stroke-width="5">${txt}</text>`;
+ let o='';const tl=[0,1,2].map(k=>fmtT(k*t,t));
+ for(let k=0;k<2;k++){const x0=cx[k],x1=cx[k+1];
+  for(let i=0;i<2;i++)o+=ar(x0+r,ry[i],x1-r-2,ry[i],gold,wd(Ph[i][i]));
+  for(const[i,j]of[[1,0],[0,1]]){const ya=ry[j],yb=ry[i],dx=x1-x0,dy2=yb-ya,L=Math.hypot(dx,dy2),ux=dx/L,uy=dy2/L;o+=ar(x0+ux*r,ya+uy*r,x1-ux*(r+2),yb-uy*(r+2),pur,wd(Ph[i][j]))}}
+ for(const k of[1,2])for(let i=0;i<2;i++){const y1=i?dy[1]-rd:dy[0]+rd,y2=i?ry[1]+r+2:ry[0]-r-2;o+=ar(cx[k],y1,cx[k],y2,teal,Math.max(1,1+5*Q[i][i]));
+  o+=`<circle cx="${cx[k]}" cy="${dy[i]}" r="${rd}" fill="${node}" stroke="${teal}" stroke-width="2"/><text x="${cx[k]}" y="${dy[i]+5}" fill="${teal}" font-size="${rd*0.9}" text-anchor="middle" font-style="italic">ζ${'₁₂'[i]}</text>`}
+ const ax=cx[2]+r*0.2,cyy=(dy[0]+dy[1])/2,bx=Math.min(W-6,cx[2]+r*2.6),cw=Math.max(1,1+5*Math.abs(Q[0][1]));
+ o+=`<path d="M${cx[2]+rd*0.9},${dy[0]+rd*0.5} Q${bx+r*1.2},${cyy} ${cx[2]+rd*0.9},${dy[1]-rd*0.5}" fill="none" stroke="${teal}" stroke-width="${cw}"/>`;
+ for(let k=0;k<3;k++)for(let i=0;i<2;i++)o+=`<circle cx="${cx[k]}" cy="${ry[i]}" r="${r}" fill="${node}" stroke="${ink}" stroke-width="2"/><text x="${cx[k]}" y="${ry[i]+6}" fill="${ink}" font-size="${r*0.75}" text-anchor="middle" font-style="italic">η${'₁₂'[i]}</text>`;
+ const xm=(cx[0]+cx[1])/2,fs=narrow?13:16;
+ o+=lab(xm,ry[0]-r*0.55,nf(Ph[0][0]),goldt,'middle',fs)+lab(xm,ry[1]+r*0.95,nf(Ph[1][1]),goldt,'middle',fs);
+ const p=0.3,xx=cx[0]+p*(cx[1]-cx[0]);
+ o+=lab(xx-8,ry[0]+p*(ry[1]-ry[0])+4,nf(Ph[1][0]),pur,'end',fs)+lab(xx-8,ry[1]-p*(ry[1]-ry[0])+4,nf(Ph[0][1]),pur,'end',fs);
+ o+=lab(cx[1]+rd+8,dy[0]+5,nf(Q[0][0]),teal,'start',fs-1)+lab(cx[1]+rd+8,dy[1]+5,nf(Q[1][1]),teal,'start',fs-1)+lab(Math.min(W-4,bx+4),cyy+5,nf(Q[0][1]),teal,'end',fs-1);
+ for(let k=0;k<3;k++)o+=`<text x="${cx[k]}" y="${H-4}" fill="${mut}" font-size="${narrow?12:14}" text-anchor="middle">${tl[k]}</text>`;
+ if(!narrow){o+=`<text x="4" y="${ry[0]-4}" fill="${ink}" font-size="15" font-weight="700">η₁</text><text x="4" y="${ry[0]+14}" fill="${mut}" font-size="12">quien pidió</text><text x="4" y="${ry[0]+28}" fill="${mut}" font-size="12">la terapia</text>`;
+  o+=`<text x="4" y="${ry[1]-4}" fill="${ink}" font-size="15" font-weight="700">η₂</text><text x="4" y="${ry[1]+14}" fill="${mut}" font-size="12">su pareja</text>`}
+ s.innerHTML=o}
+function fmtT(d,t){if(d===0)return t<1?'0 h':'día 0';const h=d*24;if(d<1)return`${trim(nf(h,1))} h`;return`día ${trim(nf(d,2))}`}
+
+// ---- curves ----
+function drawCur(t){const s=$('sc'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const gold=css('--gold'),pur=css('--pur'),teal=css('--teal'),mut=css('--mut'),line=css('--line'),ink=css('--ink');
+ const m={l:44,r:14,t:12,b:36},iw=W-m.l-m.r,ih=H-m.t-m.b,T=8,n=160;const M=A(),Qi=lyap(M,GG());
+ const xs=[...Array(n+1)].map((_,i)=>i*T/n),Ps=xs.map(x=>expm(M,x)),q=xs.map((x,i)=>{const Pp=Ps[i];const PQ=mul(mul(Pp,Qi),tr(Pp));return Qi[0][0]-PQ[0][0]});
+ let ymax=1;Ps.forEach(p=>p.flat().forEach(v=>ymax=Math.max(ymax,v)));q.forEach(v=>ymax=Math.max(ymax,v));let ymin=0;Ps.forEach(p=>p.flat().forEach(v=>ymin=Math.min(ymin,v)));
+ ymax=Math.min(ymax,3);ymin=Math.max(ymin,-1);
+ const X=x=>m.l+x/T*iw,Y=y=>m.t+(1-(y-ymin)/(ymax-ymin))*ih,pth=(arr,f)=>arr.map((v,i)=>`${i?'L':'M'}${X(xs[i]).toFixed(1)},${Y(f(v)).toFixed(1)}`).join('');
+ let o='';const step=ymax-ymin>1.5?0.5:0.25;
+ for(let y=Math.ceil(ymin/step)*step;y<=ymax+1e-9;y+=step)o+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(y)}" y2="${Y(y)}" stroke="${line}"/><text x="${m.l-6}" y="${Y(y)+4}" fill="${mut}" font-size="12" text-anchor="end">${nf(y,step<0.5?2:1)}</text>`;
+ for(let x=0;x<=T;x+=W<520?2:1)o+=`<text x="${X(x)}" y="${H-m.b+18}" fill="${mut}" font-size="12" text-anchor="middle">${x}</text>`;
+ o+=`<text x="${m.l+iw/2}" y="${H-4}" fill="${mut}" font-size="13" text-anchor="middle">Intervalo entre medidas (Δt, días)</text>`;
+ o+=`<path d="${pth(q,v=>v)}" fill="none" stroke="${teal}" stroke-width="2.5" stroke-dasharray="6 5"/>`;
+ [[0,0,gold,''],[1,1,gold,'stroke-dasharray="10 6"'],[1,0,pur,''],[0,1,pur,'stroke-dasharray="2 4" stroke-linecap="round"']].forEach(([i,j,c,da])=>o+=`<path d="${pth(Ps,p=>p[i][j])}" fill="none" stroke="${c}" stroke-width="3" ${da}/>`);
+ const tt=Math.min(t,T),Pt=expm(M,tt);o+=`<line x1="${X(tt)}" x2="${X(tt)}" y1="${m.t}" y2="${m.t+ih}" stroke="${ink}" stroke-width="1.2" stroke-dasharray="4 4"/>`;
+ [[0,0,gold],[1,1,gold],[1,0,pur],[0,1,pur]].forEach(([i,j,c])=>o+=`<circle cx="${X(tt)}" cy="${Y(Pt[i][j])}" r="5.5" fill="${c}" stroke="${css('--bg')}" stroke-width="2"/>`);
+ s.innerHTML=o}
+
+function all(){const t=parseFloat($('dt').value),M=A(),ok=stable(M)&&P.g1>=0&&P.g2>=0;
+ document.querySelectorAll('#pre button').forEach(b=>b.classList.toggle('on',Math.abs(parseFloat(b.dataset.v)-t)<1e-9));
+ $('dtv').innerHTML=`Δt = ${trim(nf(t,2))} ${t===1?'día':'días'}<small>(${nf(t*24,0)} horas)</small>`;
+ if(!ok){$('warn').textContent='Con estos valores el sistema no es estable (no vuelve a su equilibrio): los parámetros en tiempo discreto no están definidos. Haz más negativos los autoefectos.';return}
+ $('warn').textContent='';const R=dtp(t),{Ph,Q}=R;
+ const head=`<span></span><span class="h">η₁ (t−Δt)</span><span class="h">η₂ (t−Δt)</span>`,rows=['η₁ (t)','η₂ (t)'];
+ $('gP').innerHTML=head+rows.map((r,i)=>`<span class="r">${r}</span>`+[0,1].map(j=>`<span class="v" style="color:var(${i===j?'--goldt':'--pur'})">${nf(Ph[i][j])}</span>`).join('')).join('');
+ $('gQ').innerHTML=`<span></span><span class="h">ζ₁</span><span class="h">ζ₂</span>`+['ζ₁','ζ₂'].map((r,i)=>`<span class="r">${r}</span>`+[0,1].map(j=>`<span class="v" style="color:var(--teal);opacity:${i<j?0.45:1}">${nf(Q[i][j])}</span>`).join('')).join('');
+ let pk=[0,0];for(let x=0.01;x<=20;x+=0.01){const v=expm(M,x)[1][0];if(v>pk[1])pk=[x,v]}
+ const hl=a=>a<0?nf(Math.log(2)/-a,1)+' días':'—';
+ $('facts').innerHTML=[[hl(P.a11),'vida media de una desviación de η₁ (sin contar η₂)'],[hl(P.a22),'vida media de una desviación de η₂ (sin contar η₁)'],
+  [pk[1]>0?nf(pk[0],1)+' días':'—','intervalo con el efecto de η₁ sobre η₂ más grande'],[nf(R.Qi[0][0])+' · '+nf(R.Qi[1][1]),'varianza del proceso (techo de q*₁₁ y q*₂₂)']]
+  .map(([b,s])=>`<div class="fact"><b>${b}</b><span>${s}</span></div>`).join('');
+ drawDia(t,R);drawCur(t)}
+const ro=new ResizeObserver(()=>all());ro.observe($('sd'));ro.observe($('sc'));
+new MutationObserver(all).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+all();
+}
+</script>
+</body>
+</html>
